@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -66,6 +67,8 @@ class DashboardViewModel(
                     .groupBy { it.category }
                     .mapValues { entry -> entry.value.sumOf { it.amount } }
 
+                val safeToSpend = (monthlyIncome * 0.7) - monthlyExpenses
+
                 _uiState.update {
                     it.copy(
                         totalBalance = totalBalance,
@@ -78,7 +81,8 @@ class DashboardViewModel(
                         monthlyTrend = buildMonthlyTrend(transactions),
                         yearlyTrend = buildYearlyTrend(transactions),
                         isLoading = false,
-                        error = null
+                        error = null,
+                        safeToSpend = if (safeToSpend > 0) safeToSpend else 0.0
                     )
                 }
 
@@ -101,6 +105,15 @@ class DashboardViewModel(
             .launchIn(viewModelScope)
     }
 
+    fun refreshAiInsight() {
+        viewModelScope.launch {
+            val transactions = transactionRepository.allTransactions.first().sortedByDescending { it.date }.take(30)
+            if (transactions.isNotEmpty()) {
+                fetchAiInsight(transactions)
+            }
+        }
+    }
+
     private fun fetchAiInsight(transactions: List<Transaction>) {
         _uiState.update { it.copy(isAiInsightLoading = true) }
         viewModelScope.launch {
@@ -121,7 +134,7 @@ class DashboardViewModel(
                 )
 
                 val request = GroqRequest(
-                    model = "auto",
+                    model = null,
                     messages = messages,
                     temperature = 0.7
                 )
@@ -276,7 +289,8 @@ data class DashboardUiState(
     val aiInsight: String = "Keep track of your spending to see AI-powered insights here!",
     val isAiInsightLoading: Boolean = false,
     val isLoading: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val safeToSpend: Double = 0.0
 )
 
 class DashboardViewModelFactory(

@@ -68,7 +68,7 @@ class AiViewModel(
                 messages.add(GroqMessage("user", text))
 
                 val request = GroqRequest(
-                    model = "auto", // Using auto-select model for Unified API
+                    model = null, // Omit model for auto-route in Unified API
                     messages = messages
                 )
 

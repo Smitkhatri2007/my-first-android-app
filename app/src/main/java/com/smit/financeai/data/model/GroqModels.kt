@@ -3,7 +3,7 @@ package com.smit.financeai.data.model
 import com.google.gson.annotations.SerializedName
 
 data class GroqRequest(
-    val model: String,
+    val model: String? = null,
     val messages: List<GroqMessage>,
     val temperature: Double = 1.0,
     @SerializedName("max_tokens") val maxTokens: Int = 8192,

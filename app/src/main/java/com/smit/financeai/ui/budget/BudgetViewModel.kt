@@ -77,7 +77,7 @@ class BudgetViewModel(
                 )
 
                 val request = GroqRequest(
-                    model = "auto",
+                    model = null,
                     messages = messages,
                     temperature = 0.5
                 )

@@ -6,7 +6,8 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
-    private const val GROQ_BASE_URL = "http://10.0.2.2:3001/v1/"
+    // Using your PC's Local IP for physical device connection
+    private const val GROQ_BASE_URL = "http://192.168.31.166:3001/"
 
     private val logging = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY

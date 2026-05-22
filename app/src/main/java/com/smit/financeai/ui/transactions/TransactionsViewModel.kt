@@ -71,7 +71,7 @@ class TransactionsViewModel(
                 )
 
                 val request = GroqRequest(
-                    model = "auto",
+                    model = null,
                     messages = messages,
                     temperature = 0.0
                 )

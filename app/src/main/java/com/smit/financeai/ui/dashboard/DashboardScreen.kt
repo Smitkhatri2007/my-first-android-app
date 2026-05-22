@@ -50,6 +50,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -160,6 +162,7 @@ fun DashboardScreen(
     val uiState by viewModel.uiState.collectAsState()
     DashboardContent(
         uiState = uiState,
+        viewModel = viewModel,
         onNavigateToTransactions = onNavigateToTransactions
     )
 }
@@ -167,6 +170,7 @@ fun DashboardScreen(
 @Composable
 fun DashboardContent(
     uiState: DashboardUiState,
+    viewModel: DashboardViewModel,
     onNavigateToTransactions: () -> Unit
 ) {
     val visualState = when {
@@ -224,6 +228,7 @@ fun DashboardContent(
                     DashboardVisualState.Empty -> EmptyState(onNavigateToTransactions = onNavigateToTransactions)
                     DashboardVisualState.Success -> DashboardSuccessContent(
                         uiState = uiState,
+                        viewModel = viewModel,
                         onNavigateToTransactions = onNavigateToTransactions,
                         onQuickAction = { message ->
                             scope.launch { snackbarHostState.showSnackbar(message) }
@@ -238,6 +243,7 @@ fun DashboardContent(
 @Composable
 private fun DashboardSuccessContent(
     uiState: DashboardUiState,
+    viewModel: DashboardViewModel,
     onNavigateToTransactions: () -> Unit,
     onQuickAction: (String) -> Unit
 ) {
@@ -292,6 +298,7 @@ private fun DashboardSuccessContent(
             AnimatedSection(visible = startAnimation, delay = 40) {
                 BalanceHero(
                     balance = uiState.totalBalance,
+                    safeToSpend = uiState.safeToSpend,
                     selectedRange = selectedRange,
                     selectedOperation = selectedOperation
                 )
@@ -341,8 +348,15 @@ private fun DashboardSuccessContent(
             AnimatedSection(visible = startAnimation, delay = 240) {
                 AiInsightCard(
                     insight = uiState.aiInsight,
-                    isLoading = uiState.isAiInsightLoading
+                    isLoading = uiState.isAiInsightLoading,
+                    onRefresh = { viewModel.refreshAiInsight() }
                 )
+            }
+        }
+
+        item {
+            AnimatedSection(visible = startAnimation, delay = 260) {
+                SpendingBreakdownSection(categorySpending = uiState.categorySpending)
             }
         }
 
@@ -456,6 +470,7 @@ private fun TopBar(
 @Composable
 private fun BalanceHero(
     balance: Double,
+    safeToSpend: Double,
     selectedRange: TimeRange,
     selectedOperation: OperationFilter
 ) {
@@ -503,6 +518,22 @@ private fun BalanceHero(
                         color = Color.White
                     )
                 }
+                
+                if (safeToSpend > 0) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        color = Color.White.copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "Safe to spend: ${formatCurrency(safeToSpend)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "${selectedRange.label} • ${selectedOperation.label}",
@@ -861,7 +892,8 @@ private fun CreditUsageCard(
 @Composable
 private fun AiInsightCard(
     insight: String,
-    isLoading: Boolean
+    isLoading: Boolean,
+    onRefresh: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -885,12 +917,25 @@ private fun AiInsightCard(
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                     fontWeight = FontWeight.Bold
                 )
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = !isLoading,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
                 }
             }
             Text(
@@ -898,6 +943,67 @@ private fun AiInsightCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer
             )
+        }
+    }
+}
+
+@Composable
+private fun SpendingBreakdownSection(
+    categorySpending: Map<Category, Double>
+) {
+    if (categorySpending.isEmpty()) return
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Spending Breakdown",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        
+        val totalSpending = categorySpending.values.sum()
+        
+        categorySpending.entries.sortedByDescending { it.value }.take(4).forEach { (category, amount) ->
+            val progress = (amount / totalSpending).toFloat()
+            
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = category.getIcon(),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = category.displayName,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Text(
+                        text = formatCurrency(amount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                )
+            }
         }
     }
 }
@@ -1282,11 +1388,18 @@ private fun formatTransactionDate(timestamp: Long): String {
 @Composable
 private fun DashboardContentPreview() {
     FinanceAITheme {
-        DashboardContent(
+        DashboardSuccessContent(
             uiState = DashboardUiState(
                 totalBalance = 13250.0,
                 monthlyIncome = 55000.0,
                 monthlyExpenses = 21400.0,
+                safeToSpend = 15000.0,
+                categorySpending = mapOf(
+                    Category.FOOD to 5400.0,
+                    Category.TRANSPORT to 3200.0,
+                    Category.SHOPPING to 8000.0,
+                    Category.BILLS to 4800.0
+                ),
                 recentTransactions = listOf(
                     Transaction(
                         id = 1,
@@ -1349,7 +1462,9 @@ private fun DashboardContentPreview() {
                 isAiInsightLoading = false,
                 isLoading = false
             ),
-            onNavigateToTransactions = {}
+            viewModel = androidx.lifecycle.viewmodel.compose.viewModel(),
+            onNavigateToTransactions = {},
+            onQuickAction = {}
         )
     }
 }
