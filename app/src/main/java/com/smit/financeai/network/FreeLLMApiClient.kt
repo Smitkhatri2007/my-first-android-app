@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets
 object FreeLLMApiClient {
 
     private const val BASE_URL = "http://192.168.31.166:3001/v1"
-    private val API_KEY = "freellmapi-e91a6c057c66ee228d664c7ebc2c27bec7204ffa08772e55"
+    private val API_KEY = "Your api key"
 
     /**
      * Send a message and get a reply.
